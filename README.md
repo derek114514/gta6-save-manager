@@ -1,7 +1,8 @@
 # GTA VI 存档管理器 · GTA VI Save Manager
 
 给在电脑上用 VIctory / larp 系运行器（VODKA、LarpCity、Darner、XSEmu、AmericasLauncher 等）玩 GTA VI 的人用的存档工具：
-**随时导出、一键导入、在不同运行器之间转移存档、选择章节**。中文 / English 界面。
+**随时导出、一键导入、在不同运行器之间转移存档、选择章节**，还有给存档需求更大的玩家准备的**存档库**
+（不限数量、带备注和存档时间、列表里一键换回游戏）。中文 / English 界面。
 
 A save tool for GTA VI on PC runners of the VIctory / larp family: back up, restore, move saves between runners, and pick a
 chapter. Chinese and English UI. [English summary below](#english).
@@ -24,6 +25,7 @@ chapter. Chinese and English UI. [English summary below](#english).
 | | |
 |---|---|
 | **自动找到存档** | 打开就会列出这台电脑上所有运行器的存档目录，包括便携版（比如 `D:\Vodka\data`）。详见[怎么找到存档](#怎么找到存档)。 |
+| **存档库** | 给存档需求更大的玩家：游戏只有 15 个手动存档位加 1 个自动存档，存档库可以存不限数量的进度，每条带备注、存档时间和完成度，双击就能换回游戏。详见[存档库](#存档库)。 |
 | **导出存档** | 把存档打包成 zip，可以写备注（“第三章开始前”）。 |
 | **导入存档** | 本工具导出的 zip、VIctory 的 F1 → EXPORT SAVE、网上下载的存档都能导入。只有 `SARC…` 文件夹的压缩包会自动放到正确位置。 |
 | **转到其他运行器** | 比如 VODKA → XSEmu、LarpCity → Darner。目标还没存过档也可以。详见[存档互转](#存档互转)。 |
@@ -33,6 +35,26 @@ chapter. Chinese and English UI. [English summary below](#english).
 
 备份默认在 `文档\GTA6SaveManager\<运行器>\`，设置在 `%APPDATA%\GTA6SaveManager\config.json`。
 界面里的路径会显示成 `%LOCALAPPDATA%` 这样的写法，截图求助时不会暴露你的 Windows 用户名。
+
+## 存档库
+
+**给存档需求更大的玩家。** 游戏只有 15 个手动存档位和 1 个会被不断覆盖的自动存档，而且不能重玩任务。
+想在每个任务前、每个分支前都留一个档，存档位很快就不够用。存档库就是为这种情况准备的：
+
+- **不限数量**：想存多少存多少，每条都会记下**备注**、**游戏存档时间**、读档时显示的名字、完成度、槽位和来自哪个运行器。
+- **一键替换**：在列表里双击（或点“替换到游戏”），这条存档就会回到游戏里它原来的槽位，其他存档位不动。替换前会自动备份当前存档。
+- **随时改备注、搜索**：按备注、读档名字、槽位或运行器搜索，几百条也能很快找到。
+- **不会被覆盖**：库里的存档游戏碰不到。就算换回去的是自动存档位、之后被游戏自动保存覆盖了，库里那一份也还在。
+- **跨运行器**：存档库是共用的，VODKA 里存的进度可以换到 LarpCity、Darner、XSEmu 里。
+- **添加 zip**：本工具的备份、VIctory 的 F1 导出、网上下载的存档，都能直接加进存档库。
+
+用法：先在游戏里正常存档（手动存档或自动存档都行），然后在存档管理器里点“存档库”→“存入存档库…”，勾选要存的进度，写个备注。
+想回到那时候，就在列表里双击它，再进游戏从“载入游戏”里选。
+
+几点说明：
+- 存档原样存、原样放回，**不解密、不改动**，所以它会回到原来的槽位（比如自动存档位 SARC0015）。
+- 游戏的“继续游戏”打开的是存档时间最新的那个存档；换回去的是旧存档时，请从“载入游戏”里手动选它。
+- 存档库保存在 `文档\GTA6SaveManager\library\`，每条是一个 zip，可以直接拷给朋友，对方用“添加 zip…”就能加进自己的存档库。
 
 ## 选择章节
 
@@ -148,7 +170,7 @@ py -3 app.py
 打包成单个 exe（需要 `pip install pyinstaller`）：
 
 ```powershell
-py -3 -m PyInstaller --noconfirm --onefile --windowed --name GTA6SaveManager --add-data "skipper.js;." --hidden-import catalog --hidden-import chapters app.py
+py -3 -m PyInstaller --noconfirm --onefile --windowed --name GTA6SaveManager --add-data "skipper.js;." --hidden-import catalog --hidden-import chapters --hidden-import library app.py
 ```
 
 | 文件 | 作用 |
@@ -156,7 +178,9 @@ py -3 -m PyInstaller --noconfirm --onefile --windowed --name GTA6SaveManager --a
 | [app.py](app.py) | 界面 |
 | [core.py](core.py) | 找存档、导出、导入、转移、备份 |
 | [catalog.py](catalog.py) | 各运行器和启动器的存档位置表，出了新运行器加一行即可 |
+| [library.py](library.py) | 存档库：读存档头（名字、时间、完成度、槽位）、存入、改备注、一键替换 |
 | [chapters.py](chapters.py) | 选择章节：下载编辑器组件、调用 Node 沙盒、写入新版本 |
+| [tests/test_all.py](tests/test_all.py) | 测试，用合成的假存档，不需要游戏文件：`py -3 -m unittest discover -s tests -v` |
 | [skipper.js](skipper.js) | 在 Node 沙盒里调用编辑器组件的桥 |
 
 ## 致谢
@@ -171,6 +195,11 @@ py -3 -m PyInstaller --noconfirm --onefile --windowed --name GTA6SaveManager --a
 **GTA VI Save Manager** finds the saves of every VIctory / larp-family PC runner (VODKA, LarpCity, Darner, XSEmu, AmericasLauncher,
 portable installs…), and lets you export them, import them (this tool's zips, VIctory F1 exports, downloaded saves), move them between
 runners (all of these share one container layout, so it is a byte-for-byte copy) and pick a chapter or a story mission.
+
+**Save library**, for players who need more saves than the game's 15 manual slots and one autosave: keep as many saves as you like,
+each with a note, the time the game saved it, its load-menu name and completion; search them, and double-click one to put it back
+into its slot (as the slot's next version, other slots untouched, current saves backed up first). Library saves are never
+overwritten by the game, work with any runner, and are plain zips you can share.
 Every write is preceded by an automatic backup, and nothing is written while the game runs.
 
 Chapter select uses [0x000NULL/gta6-save-editor](https://github.com/0x000NULL/gta6-save-editor) (MIT). Its parts contain tables taken

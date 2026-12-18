@@ -16,6 +16,7 @@ import webbrowser
 
 import chapters
 import core
+import library
 
 AUTO_CHECK_MS = 15_000
 
@@ -60,6 +61,50 @@ S = {
                            "copy is all it takes. Installed runners with no saves yet are listed too; an XSEmu runner "
                            "shows up once XSEmu has installed it."},
     "no_saves_yet": {"zh": "还没有存档", "en": "no saves yet"},
+    # save library
+    "library": {"zh": "存档库", "en": "Save library"},
+    "lib_intro": {"zh": "给存档需求更大的玩家：游戏只有 15 个手动存档位加 1 个自动存档，存档库可以保存不限数量的进度。"
+                        "每条都带备注和游戏存档时间，双击就能换回游戏。库里的存档不会被游戏覆盖，换到哪个运行器都能用。",
+                  "en": "For players who need more saves: the game has 15 manual slots and one autosave; the library keeps as many "
+                        "as you like, each with a note and the time the game saved it. Double-click one to put it back into the game. "
+                        "Library saves are never overwritten by the game and work with any runner."},
+    "lib_search": {"zh": "搜索", "en": "Search"},
+    "lib_add": {"zh": "存入存档库…", "en": "Add to library…"},
+    "lib_add_ok": {"zh": "存入", "en": "Add"},
+    "lib_replace": {"zh": "替换到游戏", "en": "Put into game"},
+    "lib_note": {"zh": "备注", "en": "Note"},
+    "lib_import": {"zh": "添加 zip…", "en": "Add zip…"},
+    "lib_import_title": {"zh": "选择要加进存档库的存档 zip（可以多选）", "en": "Choose save zips to add to the library (several allowed)"},
+    "lib_col_note": {"zh": "备注", "en": "Note"},
+    "lib_col_label": {"zh": "读档名字", "en": "Load-menu name"},
+    "lib_col_time": {"zh": "存档时间", "en": "Saved"},
+    "lib_col_pct": {"zh": "完成度", "en": "Done"},
+    "lib_col_slot": {"zh": "槽位", "en": "Slot"},
+    "lib_col_src": {"zh": "来源", "en": "From"},
+    "lib_no_note": {"zh": "（无备注）", "en": "(no note)"},
+    "lib_auto": {"zh": "自动存档", "en": "autosave"},
+    "lib_add_title": {"zh": "存入存档库", "en": "Add to the library"},
+    "lib_add_body": {"zh": "选择要存进去的进度（{r}）：", "en": "Pick the saves to keep ({r}):"},
+    "lib_note_prompt": {"zh": "备注（可选），比如“第三章 · 抢劫前”", "en": "Note (optional), e.g. \"chapter 3, before the heist\""},
+    "lib_none": {"zh": "这个运行器里还没有剧情存档。", "en": "This runner has no story save yet."},
+    "lib_added": {"zh": "已存入存档库：{n} 条", "en": "Added to the library: {n}"},
+    "lib_pick": {"zh": "先在存档库里选一条。", "en": "Select a library entry first."},
+    "lib_replace_q": {"zh": "把这条存档换到 {r}？\n\n备注：{note}\n读档名字：{label}\n存档时间：{time}\n完成度：{pct}%\n槽位：{slot}\n\n"
+                            "会先自动备份当前存档。游戏里这个槽位现在的进度会被换掉（备份里能找回），其他存档位不动。",
+                      "en": "Put this save into {r}?\n\nNote: {note}\nLoad-menu name: {label}\nSaved: {time}\nDone: {pct}%\nSlot: {slot}\n\n"
+                            "Your current saves are backed up first. What is in this slot now is replaced (the backup keeps it); "
+                            "the other slots are not touched."},
+    "lib_replaced": {"zh": "已换到 {slot}。\n原存档已备份为 {b}。\n\n启动游戏后，在“载入游戏”里选：{label}（{time}）。\n"
+                           "“继续游戏”会打开最新的那个存档；如果打开的不是它，从“载入游戏”里手动选就行。",
+                     "en": "Put into {slot}.\nPrevious saves backed up as {b}.\n\nStart the game and load: {label} ({time}).\n"
+                           "\"Continue\" opens the newest save; if that is not this one, pick it from Load Game."},
+    "lib_replaced_auto": {"zh": "\n\n这是自动存档位，游戏下次自动保存时会覆盖它；存档库里的那一份不会变，随时可以再换回来。",
+                          "en": "\n\nThis is the autosave slot: the game's next autosave overwrites it. The library copy stays, so you can put it back any time."},
+    "lib_delete_q": {"zh": "从存档库里永久删除选中的 {n} 条？无法撤销。", "en": "Permanently delete {n} selected library entries? This can't be undone."},
+    "lib_imported": {"zh": "从 {f} 个文件加入了 {n} 条存档。", "en": "Added {n} saves from {f} files."},
+    "op_lib_add": {"zh": "存入存档库", "en": "Add to library"},
+    "op_lib_replace": {"zh": "替换存档", "en": "Put save into game"},
+    "op_lib_import": {"zh": "添加到存档库", "en": "Add to library"},
     # chapter select
     "chapters_btn": {"zh": "选择章节…", "en": "Chapter select…"},
     "kind_preskip": {"zh": "跳章前", "en": "Pre-skip"},
@@ -522,15 +567,28 @@ class App(tk.Tk):
         self.slot_tree.column("size", width=90, anchor="e")
         self.slot_tree.pack(fill="x", padx=8, pady=(2, 6))
 
-        # backups
-        tools = self._section_header(self.content, self.t("backups"), pady=(22, 8))
-        self.bk_hdr = tools
-        for txt, cmd in ((self.t("restore"), self.do_restore_selected), (self.t("rename"), self.rename_backup),
-                         (self.t("delete"), self.delete_backup), (self.t("open_folder"), self.open_backup_dir)):
-            ttk.Button(tools.btns, text=txt, style="Small.TButton", command=cmd).pack(side="left", padx=(4, 0))
+        # backups | save library: two tabs over one card
+        head = tk.Frame(self.content, bg=BG)
+        head.pack(fill="x", pady=(22, 8))
+        self.tab_labels = {}
+        for key, title in (("backups", self.t("backups")), ("library", self.t("library"))):
+            f = tk.Frame(head, bg=BG, cursor="hand2")
+            f.pack(side="left", padx=(0, 24))
+            lab = tk.Label(f, text=title, bg=BG, font=self.f(11, "bold"), cursor="hand2")
+            lab.pack(side="left")
+            cnt = tk.Label(f, text="", bg=BG, fg=MUTED, font=self.f(10), cursor="hand2")
+            cnt.pack(side="left", padx=(8, 0))
+            for w in (f, lab, cnt):
+                w.bind("<Button-1>", lambda e, k=key: self.switch_lower(k))
+            self.tab_labels[key] = (lab, cnt)
+        self.lower_btns = tk.Frame(head, bg=BG)
+        self.lower_btns.pack(side="right")
         card = self._card(self.content)
         card.pack(fill="both", expand=True)
-        inner = tk.Frame(card, bg=SURFACE)
+        self.bk_frame = tk.Frame(card, bg=SURFACE)
+        self.lib_frame = tk.Frame(card, bg=SURFACE)
+        self._build_library(self.lib_frame)
+        inner = tk.Frame(self.bk_frame, bg=SURFACE)
         inner.pack(fill="both", expand=True, padx=8, pady=(2, 6))
         self.bk_tree = ttk.Treeview(inner, style="Clean.Treeview", columns=("time", "kind", "count", "size"),
                                     show="tree headings")
@@ -546,6 +604,63 @@ class App(tk.Tk):
         self.bk_tree.pack(fill="both", expand=True)
         self.bk_tree.bind("<Double-1>", lambda e: self.do_restore_selected())
         self.bk_tree.tag_configure("muted", foreground=MUTED)
+        self.switch_lower(self.cfg.get("lower_tab", "backups"), save=False)
+
+    def _build_library(self, parent):
+        intro = self.t("lib_intro")
+        if core.LANG == "zh":  # Tk wraps at spaces first: keep "15 个" together and let Chinese wrap anywhere
+            intro = intro.replace(" ", " ")
+        lab = tk.Label(parent, text=intro, bg=SURFACE, fg=MUTED, font=self.f(9), justify="left", anchor="w")
+        lab.pack(fill="x", padx=14, pady=(10, 6))
+        lab.bind("<Configure>", lambda e: lab.configure(wraplength=max(200, e.width - 4)))
+        row = tk.Frame(parent, bg=SURFACE)
+        row.pack(fill="x", padx=14, pady=(0, 4))
+        tk.Label(row, text=self.t("lib_search"), bg=SURFACE, fg=MUTED, font=self.f(9)).pack(side="left")
+        self.lib_q = tk.StringVar()
+        ttk.Entry(row, textvariable=self.lib_q, width=30, font=self.f(9)).pack(side="left", padx=(6, 0))
+        self.lib_q.trace_add("write", lambda *a: self.refresh_library())
+        inner = tk.Frame(parent, bg=SURFACE)
+        inner.pack(fill="both", expand=True, padx=8, pady=(2, 6))
+        self.lib_tree = ttk.Treeview(inner, style="Clean.Treeview", columns=("label", "time", "pct", "slot", "src"),
+                                     show="tree headings")
+        self.lib_tree.heading("#0", text=self.t("lib_col_note"), anchor="w")
+        px = lambda cm: int(self.winfo_fpixels(f"{cm}c"))
+        self.lib_tree.column("#0", width=px(5.5), minwidth=px(3), anchor="w")
+        for col, key, w, anc in (("label", "lib_col_label", 4.8, "w"), ("time", "lib_col_time", 3.6, "w"),
+                                 ("pct", "lib_col_pct", 1.7, "e"), ("slot", "lib_col_slot", 2.4, "w"), ("src", "lib_col_src", 2.6, "w")):
+            self.lib_tree.heading(col, text=self.t(key), anchor=anc)
+            self.lib_tree.column(col, width=px(w), minwidth=px(w * 0.8), anchor=anc, stretch=col in ("label",))
+        sb = ttk.Scrollbar(inner, orient="vertical", command=self.lib_tree.yview)
+        self.lib_tree.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        self.lib_tree.pack(fill="both", expand=True)
+        self.lib_tree.bind("<Double-1>", lambda e: self.do_lib_replace())
+        self.lib_tree.tag_configure("muted", foreground=MUTED)
+
+    def switch_lower(self, key: str, save: bool = True):
+        if key not in ("backups", "library"):
+            key = "backups"
+        self.lower_tab = key
+        for k, (lab, cnt) in self.tab_labels.items():
+            lab.configure(fg=TEXT if k == key else MUTED)
+        for w in self.lower_btns.winfo_children():
+            w.destroy()
+        if key == "backups":
+            btns = ((self.t("restore"), self.do_restore_selected), (self.t("rename"), self.rename_backup),
+                    (self.t("delete"), self.delete_backup), (self.t("open_folder"), self.open_backup_dir))
+        else:
+            btns = ((self.t("lib_add"), self.do_lib_add), (self.t("lib_replace"), self.do_lib_replace),
+                    (self.t("lib_note"), self.do_lib_note), (self.t("delete"), self.do_lib_delete),
+                    (self.t("lib_import"), self.do_lib_import), (self.t("open_folder"), self.open_lib_dir))
+        for i, (txt, cmd) in enumerate(btns):
+            style = "Small.TButton"
+            ttk.Button(self.lower_btns, text=txt, style=style, command=cmd).pack(side="left", padx=(4, 0))
+        self.bk_frame.pack_forget()
+        self.lib_frame.pack_forget()
+        (self.bk_frame if key == "backups" else self.lib_frame).pack(fill="both", expand=True)
+        if save and self.cfg.get("lower_tab") != key:
+            self.cfg["lower_tab"] = key
+            core.save_config(self.cfg)
 
     def _section_header(self, parent, title, pady=(0, 8)):
         row = tk.Frame(parent, bg=BG)
@@ -689,8 +804,29 @@ class App(tk.Tk):
                                 values=(fmt_time(p.stat().st_mtime), self.t("kind_" + kind),
                                         len(meta.get("slots", [])) or "–", human_size(p.stat().st_size)),
                                 tags=("muted",) if kind == "auto" else ())
-        self.bk_hdr.count.configure(text=str(len(backups)))
+        self.tab_labels["backups"][1].configure(text=str(len(backups)))
+        self.refresh_library()
         self._render_sidebar()
+
+    def refresh_library(self):
+        if not hasattr(self, "lib_tree") or not self.lib_tree.winfo_exists():
+            return
+        entries = library.list_library(self.backup_root)
+        q = self.lib_q.get().strip().lower()
+        self.lib_tree.delete(*self.lib_tree.get_children())
+        shown = 0
+        for e in entries:
+            hay = " ".join(str(e.get(k, "")) for k in ("note", "label", "slot", "source")).lower()
+            if q and q not in hay:
+                continue
+            slot = self.t("lib_auto") if library.is_autosave(e) else (e.get("slot") or "?")
+            src = (e.get("source") or "").split(" (")[0].split(" / ")[0]
+            self.lib_tree.insert("", "end", iid=str(e["path"]), text=e.get("note") or self.t("lib_no_note"),
+                                 values=(e.get("label", ""), library.fmt_time(e.get("save_time", 0)),
+                                         f"{e.get('completion', 0):.1f}%", slot, src),
+                                 tags=() if e.get("note") else ("muted",))
+            shown += 1
+        self.tab_labels["library"][1].configure(text=str(len(entries)) if not q else f"{shown}/{len(entries)}")
 
     # ------------------------------------------------------------------ background work
     def run_bg(self, op: str, fn, on_done=None):
@@ -1017,6 +1153,130 @@ class App(tk.Tk):
         d = self.bk_dir(r) if r else self.backup_root
         d.mkdir(parents=True, exist_ok=True)
         os.startfile(d)
+
+    # ------------------------------------------------------------------ save library
+    def open_lib_dir(self):
+        d = library.library_dir(self.backup_root)
+        d.mkdir(parents=True, exist_ok=True)
+        os.startfile(d)
+
+    def _lib_selected(self) -> list[Path]:
+        return [Path(s) for s in self.lib_tree.selection()]
+
+    def do_lib_add(self):
+        r = self.current()
+        if not r:
+            return
+        slots = library.story_slots(r.saves_dir)
+        if not slots:
+            return messagebox.showinfo(self.t("library"), self.t("lib_none"))
+        d = self._dialog(self.t("lib_add_title"))
+        tk.Label(d, text=self.t("lib_add_body", r=r.short_name), bg=SURFACE, fg=TEXT, font=self.f(10, "bold"),
+                 anchor="w").pack(fill="x", padx=24, pady=(20, 8))
+        picks = []
+        for i, s in enumerate(slots):
+            v = tk.BooleanVar(value=i == 0)
+            picks.append((v, s))
+            row = tk.Frame(d, bg=SURFACE)
+            row.pack(fill="x", padx=24, pady=2)
+            ttk.Checkbutton(row, text=s["label"] or s["slot"], variable=v).pack(anchor="w")
+            info = f"{library.fmt_time(s['save_time'])}  ·  {s['completion']:.1f}%  ·  {s['slot']}"
+            tk.Label(row, text=info, bg=SURFACE, fg=MUTED, font=self.f(8)).pack(anchor="w", padx=(26, 0))
+        tk.Label(d, text=self.t("lib_note_prompt"), bg=SURFACE, fg=MUTED, font=self.f(9), anchor="w").pack(fill="x", padx=24, pady=(14, 4))
+        note = tk.StringVar()
+        e = ttk.Entry(d, textvariable=note, width=44, font=self.f(10))
+        e.pack(padx=24, pady=(0, 14), anchor="w")
+        e.focus_set()
+
+        def ok():
+            chosen = [s["container"] for v, s in picks if v.get()]
+            if not chosen:
+                return
+            d.destroy()
+            text = note.get().strip()
+
+            def done(paths):
+                self.log(self.t("lib_added", n=len(paths)))
+                self.switch_lower("library")
+
+            self.run_bg(self.t("op_lib_add"), lambda: library.add_from_runner(self.backup_root, r, chosen, text), done)
+
+        d.bind("<Return>", lambda ev: ok())
+        self._buttons(d, self.t("lib_add_ok"), ok)
+        self._place(d)
+
+    def do_lib_replace(self):
+        r = self.current()
+        sel = self._lib_selected() if r else []
+        if not sel:
+            return messagebox.showinfo(self.t("library"), self.t("lib_pick"))
+        path = sel[0]
+        e = library.read_meta(path)
+        running = core.running_emulators()
+        if running:
+            return messagebox.showwarning(self.t("close_game"), self.t("close_game_body", p=", ".join(running)))
+        q = self.t("lib_replace_q", r=r.short_name, note=e.get("note") or self.t("lib_no_note"), label=e.get("label", ""),
+                   time=library.fmt_time(e.get("save_time", 0)), pct=f"{e.get('completion', 0):.1f}", slot=e.get("slot", "?"))
+        if not messagebox.askyesno(self.t("lib_replace"), q, icon="warning"):
+            return
+        inc = self.cfg["include_storage"]
+
+        def done(res):
+            self.log(f"{self.t('lib_replace')}: {e.get('note') or e.get('label')} → {r.short_name}")
+            self.auto_state.pop(str(r.data_dir), None)
+            msg = self.t("lib_replaced", slot=e.get("slot", "?"), b=res["backup"].name if res.get("backup") else "–",
+                         label=e.get("label", ""), time=library.fmt_time(e.get("save_time", 0)))
+            if library.is_autosave(e):
+                msg += self.t("lib_replaced_auto")
+            messagebox.showinfo(self.t("done"), msg)
+
+        self.run_bg(self.t("op_lib_replace"), lambda: library.replace_into(path, r, self.bk_dir(r), inc), done)
+
+    def do_lib_note(self):
+        sel = self._lib_selected()
+        if not sel:
+            return messagebox.showinfo(self.t("library"), self.t("lib_pick"))
+        cur = library.read_meta(sel[0]).get("note", "")
+        new = self.ask_text(self.t("lib_note"), self.t("lib_note_prompt"), cur)
+        if new is None or new == cur:
+            return
+        for p in sel:
+            library.set_note(p, new)
+        self.refresh_library()
+        for p in sel:
+            if self.lib_tree.exists(str(p)):
+                self.lib_tree.selection_add(str(p))
+
+    def do_lib_delete(self):
+        sel = self._lib_selected()
+        if not sel:
+            return messagebox.showinfo(self.t("library"), self.t("lib_pick"))
+        if messagebox.askyesno(self.t("delete"), self.t("lib_delete_q", n=len(sel)), icon="warning"):
+            for p in sel:
+                try:
+                    library.delete(p)
+                except OSError as err:
+                    self.log(str(err))
+            self.refresh_library()
+
+    def do_lib_import(self):
+        files = filedialog.askopenfilenames(title=self.t("lib_import_title"),
+                                            filetypes=[(self.t("zip_types"), "*.zip"), (self.t("all_files"), "*.*")])
+        if not files:
+            return
+
+        def run():
+            n = 0
+            for f in files:
+                n += len(library.add_from_archive(self.backup_root, Path(f)))
+            return n
+
+        def done(n):
+            self.log(self.t("lib_imported", n=n, f=len(files)))
+            self.switch_lower("library")
+            messagebox.showinfo(self.t("library"), self.t("lib_imported", n=n, f=len(files)))
+
+        self.run_bg(self.t("op_lib_import"), run, done)
 
     def toggle_lang(self):
         self.cfg["lang"] = core.LANG = "en" if core.LANG == "zh" else "zh"
